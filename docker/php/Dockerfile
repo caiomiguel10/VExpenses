@@ -50,7 +50,8 @@ RUN composer install --optimize-autoloader --no-interaction
 RUN cp -r /var/www/public /var/www/public_snapshot
 
 COPY docker/php/entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \
+    && chmod +x /usr/local/bin/entrypoint.sh
 
 EXPOSE 9000
 
