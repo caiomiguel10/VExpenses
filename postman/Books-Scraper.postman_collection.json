@@ -1,0 +1,236 @@
+{
+  "info": {
+    "name": "Books Scraper — VExpenses",
+    "description": "Collection para avaliação local da API Books Scraper. Configure base_url se necessário. Execute Start Scraping e consulte Get Scrape Status até a conclusão; depois liste e consulte os livros. A coleta é assíncrona. Os IDs são preenchidos automaticamente pelas respostas de sucesso. Uma nova coleta enquanto o lock estiver ativo retorna HTTP 409. Não execute novamente o POST apenas para consultar o progresso.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080/api",
+      "type": "string"
+    },
+    {
+      "key": "scrape_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "book_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Scraping",
+      "item": [
+        {
+          "name": "Start Scraping",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/scrape",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "scrape"
+              ]
+            },
+            "description": "Inicia uma coleta assíncrona sem corpo. Esperado: 202 Accepted. Se uma coleta já estiver em andamento: 409 Conflict. O ID da execução é salvo em scrape_id quando a resposta é 202."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 202\", function () { pm.response.to.have.status(202); });",
+                  "if (pm.response.code === 202) {",
+                  "    const body = pm.response.json();",
+                  "    pm.test(\"Execution ID and pending status\", function () {",
+                  "        pm.expect(body).to.have.property(\"id\");",
+                  "        pm.expect(body.status).to.eql(\"pending\");",
+                  "    });",
+                  "    if (body.id != null) pm.collectionVariables.set(\"scrape_id\", String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Scrape Status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/scrape/{{scrape_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "scrape",
+                "{{scrape_id}}"
+              ]
+            },
+            "description": "Consulta a execução pelo ID salvo no POST. Envie novamente até o status completed ou failed. Retorna 404 se o ID não existir."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Books",
+      "item": [
+        {
+          "name": "List Books with Filters",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/books?page=1&per_page=15",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "Poetry",
+                  "description": "Nome da categoria",
+                  "disabled": true
+                },
+                {
+                  "key": "min_price",
+                  "value": "10",
+                  "description": "Preço mínimo",
+                  "disabled": true
+                },
+                {
+                  "key": "max_price",
+                  "value": "60",
+                  "description": "Preço máximo",
+                  "disabled": true
+                },
+                {
+                  "key": "min_rating",
+                  "value": "3",
+                  "description": "Avaliação mínima (1 a 5)",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Página a partir de 1"
+                },
+                {
+                  "key": "per_page",
+                  "value": "15",
+                  "description": "Registros por página (1 a 100)"
+                }
+              ]
+            },
+            "description": "Lista livros com paginação e filtros opcionais. Os filtros de categoria, preço e avaliação têm valores de exemplo e ficam desativados por padrão; habilite-os na aba Params. Preços em GBP. O ID do primeiro resultado é salvo em book_id, se houver."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) {",
+                  "    const body = pm.response.json();",
+                  "    pm.test(\"Paginated response\", function () {",
+                  "        pm.expect(body.data).to.be.an(\"array\");",
+                  "        pm.expect(body).to.have.property(\"links\");",
+                  "        pm.expect(body).to.have.property(\"meta\");",
+                  "    });",
+                  "    if (Array.isArray(body.data) && body.data.length > 0 && body.data[0].id != null) {",
+                  "        pm.collectionVariables.set(\"book_id\", String(body.data[0].id));",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Book by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/books/{{book_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "books",
+                "{{book_id}}"
+              ]
+            },
+            "description": "Consulta um livro pelo ID salvo na listagem. Também é possível preencher book_id manualmente na aba Variables. Retorna 404 se o ID não existir."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

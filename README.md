@@ -31,7 +31,21 @@ docker compose up -d --build
 | Horizon | http://localhost:8080/horizon |
 | Log Viewer | http://localhost:8080/log-viewer |
 
-As configurações locais estão em `src/.env.example`. Para encerrar o ambiente preservando os dados, execute `docker compose down`.
+A inicialização do ambiente contempla a instalação das dependências, criação do `.env`, geração da chave da aplicação quando necessário, execução das migrations e inicialização do Horizon.
+
+As configurações locais estão em `src/.env.example`.
+
+Para acompanhar a inicialização:
+
+```bash
+docker compose logs -f init
+```
+
+Para encerrar o ambiente preservando os dados:
+
+```bash
+docker compose down
+```
 
 ## API REST
 
@@ -44,6 +58,14 @@ URL base: `http://localhost:8080/api`. Envie o cabeçalho `Accept: application/j
 | GET | `/books` | Lista livros com filtros e paginação | 200, 422 |
 | GET | `/books/{id}` | Consulta um livro | 200, 404 |
 
+### Postman
+
+Uma [Collection do Postman](postman/Books-Scraper.postman_collection.json) está disponível para facilitar os testes da API.
+
+A Collection contém todos os endpoints, exemplos de filtros e armazenamento automático dos IDs retornados pelas requisições.
+
+Para utilizá-la, importe o arquivo JSON no Postman e execute as requisições com a aplicação em funcionamento.
+
 ### Exemplos de uso
 
 ```bash
@@ -53,6 +75,9 @@ curl -X POST http://localhost:8080/api/scrape -H 'Accept: application/json'
 # Consultar a execução pelo ID retornado
 curl http://localhost:8080/api/scrape/1 -H 'Accept: application/json'
 
+# Listar livros
+curl http://localhost:8080/api/books -H 'Accept: application/json'
+
 # Listar livros com filtros
 curl 'http://localhost:8080/api/books?category=Poetry&min_price=10&max_price=60&min_rating=3' -H 'Accept: application/json'
 
@@ -60,7 +85,9 @@ curl 'http://localhost:8080/api/books?category=Poetry&min_price=10&max_price=60&
 curl http://localhost:8080/api/books/1 -H 'Accept: application/json'
 ```
 
-O POST retorna `202 Accepted` com o ID da execução e o status inicial `pending`. O endpoint de consulta informa o status (`pending`, `processing`, `completed` ou `failed`), o progresso do Batch e os contadores de Jobs. Uma nova coleta durante um bloqueio ativo retorna `409 Conflict`.
+O POST retorna `202 Accepted` com o ID da execução e o status inicial `pending`. O endpoint de consulta informa o status (`pending`, `processing`, `completed` ou `failed`), o progresso do Batch e os contadores de Jobs.
+
+Uma nova coleta durante um bloqueio ativo retorna `409 Conflict`.
 
 ### Filtros de livros
 
@@ -102,28 +129,82 @@ Atomic Locks com Redis impedem novas coletas enquanto o bloqueio estiver ativo. 
 
 ## Testes automatizados
 
+Os testes foram desenvolvidos com PHPUnit, utilizando SQLite em memória e cache `array` para garantir o isolamento do ambiente principal.
+
+O `phpunit.xml` sobrescreve as variáveis herdadas do container. Uma proteção adicional interrompe os testes antes das migrations caso uma conexão persistente seja selecionada. O despacho dos Jobs é simulado nos testes da API de coleta.
+
+### Unit Tests
+
+**BookParserTest**
+
+- Conversão e normalização de preços.
+- Identificação da quantidade em estoque.
+- Tratamento de livros sem estoque.
+- Conversão das avaliações em valores numéricos.
+
+### Feature Tests
+
+**BookControllerTest**
+
+- Listagem de livros.
+- Consulta de livro por ID.
+- Filtros por categoria, preço e avaliação.
+- Paginação dos resultados.
+- Validação dos parâmetros de consulta (422).
+- Tratamento de livros inexistentes (404).
+
+**ScrapeControllerTest**
+
+- Solicitação de coleta assíncrona (202).
+- Validação da persistência da execução e do despacho do Job.
+- Consulta do status da coleta.
+- Tratamento de execuções inexistentes (404).
+- Proteção contra coletas simultâneas (409).
+
+**BookPriceHistoryTest**
+
+- Cadastro inicial do livro sem geração de histórico.
+- Atualização do preço de um livro existente.
+- Persistência do preço anterior e do novo preço.
+- Prevenção de duplicidade de livros.
+- Ausência de novos registros de histórico quando o preço permanece inalterado.
+
+### Executando os testes
+
+Executar todos os testes:
+
 ```bash
-docker compose exec php php artisan test --compact
+docker compose exec php php artisan test
 ```
 
-O `phpunit.xml` sobrescreve as variáveis herdadas do container para executar a suíte com SQLite em memória. Uma proteção adicional interrompe os testes antes das migrations caso uma conexão persistente seja selecionada.
+Executar apenas os testes unitários:
 
-Os testes cobrem o Parser, os endpoints, os filtros, a paginação, a proteção contra coletas simultâneas e o histórico de preços. Utilizam SQLite em memória e cache `array` para isolamento do ambiente principal; o despacho dos Jobs é simulado nos testes da API de coleta.
+```bash
+docker compose exec php php artisan test --testsuite=Unit
+```
+
+Executar apenas os testes de funcionalidade e integração:
+
+```bash
+docker compose exec php php artisan test --testsuite=Feature
+```
 
 ### Validar o histórico de preços
 
 Como o catálogo externo é praticamente estático, o teste abaixo simula alterações de preço e verifica a persistência do histórico sem depender do site:
 
 ```bash
-docker compose exec php php artisan test --compact --filter=BookPriceHistoryTest
+docker compose exec php php artisan test --filter=BookPriceHistoryTest
 ```
-
-O cenário valida o cadastro inicial, a atualização do preço e a ausência de duplicidade de livros e registros de histórico.
 
 ## Limitações
 
-O scraper depende da disponibilidade e da estrutura HTML do site. O progresso considera os Jobs, não a quantidade exata de livros. O lock possui TTL configurável (3 horas por padrão), sem renovação automática; interrupções abruptas podem exigir recuperação manual. A API e os painéis foram preparados para avaliação local, sem autenticação.
+O scraper depende da disponibilidade e da estrutura HTML do site. O progresso considera os Jobs, não a quantidade exata de livros.
+
+O lock possui TTL configurável (3 horas por padrão), sem renovação automática; interrupções abruptas podem exigir recuperação manual.
+
+A API e os painéis foram preparados para avaliação local, sem autenticação.
 
 ## Uso de inteligência artificial
 
-Utilizei o ChatGPT como apoio na discussão de decisões arquiteturais, elaboração e revisão de código, testes e documentação. As sugestões foram avaliadas, adaptadas ao projeto e validadas no ambiente local por meio de testes manuais e automatizados.
+Utilizei o ChatGPT como apoio na discussão de decisões arquiteturais, elaboração e revisão de código, resolução de problemas, testes e documentação. As sugestões foram avaliadas, adaptadas ao projeto e validadas no ambiente local por meio de testes manuais e automatizados.
