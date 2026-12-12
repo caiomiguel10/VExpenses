@@ -105,6 +105,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_PASSWORD: "null"
+      GENERATE_APP_KEY: "false"
       RUN_MIGRATIONS: "false"
     depends_on:
       - php

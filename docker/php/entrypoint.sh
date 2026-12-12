@@ -13,9 +13,17 @@ if [ ! -f /var/www/.env ]; then
     cp /var/www/.env.example /var/www/.env
 fi
 
-# Generate the application key only once.
-if ! grep -Eq '^APP_KEY=.+$' /var/www/.env; then
-    php /var/www/artisan key:generate --no-interaction
+# Only the PHP application container generates the shared key. Other
+# application containers wait for it to avoid concurrent writes to .env.
+if [ "${GENERATE_APP_KEY:-true}" = "true" ]; then
+    if ! grep -Eq '^APP_KEY=.+$' /var/www/.env; then
+        php /var/www/artisan key:generate --no-interaction
+    fi
+else
+    until grep -Eq '^APP_KEY=.+$' /var/www/.env; do
+        echo "Waiting for APP_KEY..."
+        sleep 1
+    done
 fi
 
 # Ensure required storage directories exist (may be absent if excluded from .dockerignore)
