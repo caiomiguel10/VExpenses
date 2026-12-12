@@ -1,0 +1,27 @@
+# PHP dependencies — installed inside the image by composer install
+src/vendor/
+
+# Node dependencies — installed inside the node-build stage
+src/node_modules/
+
+# Vite output — built inside the node-build stage
+src/public/build/
+
+# MySQL data files — never send to Docker daemon
+docker/database/mysql/
+
+# Local env files
+src/.env
+src/.env.backup
+src/.env.production
+
+# Git and editor files
+.git/
+.gitignore
+.DS_Store
+
+# Laravel runtime caches (regenerated inside container)
+src/storage/framework/cache/data/
+src/storage/framework/views/
+src/storage/logs/
+src/bootstrap/cache/*.php

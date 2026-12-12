@@ -1,0 +1,13 @@
+# MySQL data — use named Docker volume instead
+docker/database/mysql/
+
+# Local env overrides
+src/.env
+src/.env.backup
+src/.env.production
+
+# macOS
+.DS_Store
+
+#redis
+/docker/database/redis/
