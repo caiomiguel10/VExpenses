@@ -44,7 +44,7 @@ COPY src /var/www
 # Overlay Vite build output into the app
 COPY --from=node-build /app/public/build /var/www/public/build
 
-RUN composer install --no-dev --optimize-autoloader --no-interaction
+RUN composer install --optimize-autoloader --no-interaction
 
 # Keep a snapshot of public/ so the entrypoint can populate the shared volume
 RUN cp -r /var/www/public /var/www/public_snapshot
