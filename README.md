@@ -25,17 +25,6 @@ Clone o repositório e execute, na raiz do projeto:
 docker compose up -d --build
 ```
 
-O serviço `init` prepara o `.env`, instala as dependências, gera a `APP_KEY` quando necessário e executa as migrations. O PHP e o Horizon iniciam após essa preparação.
-
-Para acompanhar a instalação:
-
-```bash
-docker compose logs -f init
-docker compose ps -a
-```
-
-O serviço `init` deve finalizar com `Exited (0)`. O catálogo começa vazio; dispare uma coleta pelo endpoint `POST /api/scrape`.
-
 | Serviço | Endereço |
 | --- | --- |
 | API REST | http://localhost:8080/api |
@@ -114,8 +103,10 @@ Atomic Locks com Redis impedem novas coletas enquanto o bloqueio estiver ativo. 
 ## Testes automatizados
 
 ```bash
-docker compose exec php php artisan test
+docker compose exec php php artisan test --compact
 ```
+
+O `phpunit.xml` sobrescreve as variáveis herdadas do container para executar a suíte com SQLite em memória. Uma proteção adicional interrompe os testes antes das migrations caso uma conexão persistente seja selecionada.
 
 Os testes cobrem o Parser, os endpoints, os filtros, a paginação, a proteção contra coletas simultâneas e o histórico de preços. Utilizam SQLite em memória e cache `array` para isolamento do ambiente principal; o despacho dos Jobs é simulado nos testes da API de coleta.
 
@@ -124,7 +115,7 @@ Os testes cobrem o Parser, os endpoints, os filtros, a paginação, a proteção
 Como o catálogo externo é praticamente estático, o teste abaixo simula alterações de preço e verifica a persistência do histórico sem depender do site:
 
 ```bash
-docker compose exec php php artisan test --filter=BookPriceHistoryTest
+docker compose exec php php artisan test --compact --filter=BookPriceHistoryTest
 ```
 
 O cenário valida o cadastro inicial, a atualização do preço e a ausência de duplicidade de livros e registros de histórico.
